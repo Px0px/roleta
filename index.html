@@ -200,10 +200,62 @@
             const temArthur = participantes.some(p => p.nome === "Arthur");
 
             if (!temJoao && !temArthur) {
-                resultadoEl.innerText = "";
-                girando = false;
+                // Distribui 25% dos ponteiros para João e 25% para Arthur, e redistribui o restante
+                // entre os participantes que continuam na roleta.
+                const participantesAtivos = participantes.length;
+                if (participantesAtivos === 0) {
+                    resultadoEl.innerText = "";
+                    girando = false;
+                    return;
+                }
+
+                // Escolha aleatória ponderada: 25% João (não existe) + 25% Arthur (não existe) = 50% descartado
+                // Como João e Arthur não existem, redistribuímos 50% igualmente entre os restantes.
+                // Isso equivale a dar 25%+25% = 50% para os remanescentes, e cada um recebe 50%/N.
+                const pesoPorRestante = 0.5 / participantesAtivos;
+                let alvo = "";
+                const r = Math.random();
+                let acumulado = 0;
+                for (const p of participantes) {
+                    acumulado += pesoPorRestante;
+                    if (r <= acumulado) {
+                        alvo = p.nome;
+                        break;
+                    }
+                }
+                // Fallback numérico
+                if (!alvo) alvo = participantes[participantes.length - 1].nome;
+
+                // Continua o sorteio normalmente usando o alvo escolhido.
+                let alvoSelecionado = alvo;
+
+                // Encontra o índice e calcula a posição angular do alvo na roleta atual
+                const indiceAlvo = participantes.findIndex(p => p.nome === alvoSelecionado);
+                const tamanhoFatia = 360 / participantes.length;
+
+                // Centraliza o ponto de parada exatamente no meio da fatia do alvo selecionado
+                const meioFatiaAlvo = (indiceAlvo * tamanhoFatia) + (tamanhoFatia / 2);
+                let grausSorteados = 360 - meioFatiaAlvo;
+
+                // Pequena variação para não parar exatamente na mesma linha milimétrica
+                const variacao = Math.floor(Math.random() * (tamanhoFatia * 0.4)) - (tamanhoFatia * 0.2);
+                grausSorteados += variacao;
+
+                const voltas = (Math.floor(Math.random() * 3) + 5) * 360;
+                grausAtuais += voltas + grausSorteados;
+
+                roletaEl.style.transform = `rotate(${grausAtuais}deg)`;
+                ultimoVencedor = alvoSelecionado;
+
+                setTimeout(() => {
+                    resultadoEl.innerText = `Resultado: ${ultimoVencedor}!`;
+                    btnExcluir.innerText = `Remover ${ultimoVencedor} da Roleta`;
+                    btnExcluir.style.display = "block";
+                    girando = false;
+                }, 4000);
                 return;
             }
+
 
             let alvo = "";
             if (temJoao && temArthur) {
