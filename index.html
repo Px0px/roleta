@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roleta de Sorteio</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: white;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+        }
+
+        .roleta-container {
+            position: relative;
+            width: 350px;
+            height: 350px;
+        }
+
+        .seta {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 25px solid #e74c3c;
+            z-index: 10;
+        }
+
+        .roleta {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 5px solid #fff;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+            transition: transform 4s cubic-bezier(0.25, 0.1, 0.25, 1);
+        }
+
+        .fatia-texto {
+            position: absolute;
+            width: 50%;
+            height: 40px;
+            top: calc(50% - 20px);
+            left: 50%;
+            transform-origin: left center;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            box-sizing: border-box;
+            padding-right: 30px;
+        }
+
+        .fatia-texto span {
+            font-weight: bold;
+            font-size: 16px;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            white-space: nowrap;
+        }
+
+        .botoes-container {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .btn-girar { background-color: #1abc9c; }
+        .btn-girar:hover { background-color: #16a085; }
+
+        .btn-excluir { 
+            background-color: #e74c3c; 
+            display: none; /* Escondido por padrão, aparece após o sorteio */
+        }
+        .btn-excluir:hover { background-color: #c0392b; }
+
+        button:active { transform: scale(0.98); }
+
+        #resultado {
+            margin-top: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            min-height: 32px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Roleta de Sorteio</h1>
+
+    <div class="roleta-container">
+        <div class="seta"></div>
+        <div class="roleta" id="roleta"></div>
+    </div>
+
+    <div class="botoes-container">
+        <button class="btn-girar" id="btnGirar" onclick="girarRoleta()">Girar Roleta</button>
+        <button class="btn-excluir" id="btnExcluir" onclick="excluirUltimoVencedor()">Remover Ganhador</button>
+    </div>
+
+    <div id="resultado"></div>
+
+    <script>
+        // Lista inicial de participantes com suas respectivas cores fixas
+        let participantes = [
+            { nome: "João", cor: "#3498db" },
+            { nome: "André", cor: "#9b59b6" },
+            { nome: "Pedrin", cor: "#e67e22" },
+            { nome: "Arthur", cor: "#2ecc71" },
+            { nome: "Elias", cor: "#f1c40f" },
+            { nome: "Pedro", cor: "#e74c3c" }
+        ];
+
+        let girando = false;
+        let grausAtuais = 0;
+        let ultimoVencedor = "";
+
+        const roletaEl = document.getElementById('roleta');
+        const resultadoEl = document.getElementById('resultado');
+        const btnExcluir = document.getElementById('btnExcluir');
+
+        // Função responsável por construir visualmente a roleta dinamicamente
+        function montarRoleta() {
+            roletaEl.innerHTML = "";
+            if (participantes.length === 0) {
+                roletaEl.style.background = "#bdc3c7";
+                resultadoEl.innerText = "Nenhum participante restante!";
+                return;
+            }
+
+            const tamanhoFatia = 360 / participantes.length;
+            let gradientParts = [];
+
+            participantes.forEach((p, index) => {
+                const grauInicial = index * tamanhoFatia;
+                const grauFinal = (index + 1) * tamanhoFatia;
+                gradientParts.push(`${p.cor} ${grauInicial}deg ${grauFinal}deg`);
+
+                // Cria o elemento de texto
+                const fatiaTexto = document.createElement('div');
+                fatiaTexto.className = 'fatia-texto';
+                
+                // Rotaciona o container para o meio da fatia atual
+                let rotacaoFatia = grauInicial + (tamanhoFatia / 2) - 90;
+                fatiaTexto.style.transform = `rotate(${rotacaoFatia}deg)`;
+
+                const span = document.createElement('span');
+                span.innerText = p.nome;
+
+                // Evita que os textos na parte de baixo fiquem totalmente de cabeça para baixo
+                let rotacaoAbsoluta = (rotacaoFatia + 90) % 360;
+                if (rotacaoAbsoluta > 90 && CollegeRot(rotacaoAbsoluta) < 270) {
+                     span.style.transform = "rotate(180deg)";
+                }
+
+                fatiaTexto.appendChild(span);
+                roletaEl.appendChild(fatiaTexto);
+            });
+
+            // Aplica o plano de fundo cônico atualizado
+            roletaEl.style.background = `conic-gradient(${gradientParts.join(', ')})`;
+        }
+
+        function CollegeRot(val) { return val < 0 ? val + 360 : val; }
+
+        function girarRoleta() {
+            if (girando || participantes.length === 0) return;
+            
+            girando = true;
+            resultadoEl.innerText = "";
+            btnExcluir.style.display = "none";
+
+            // Verifica se os alvos prioritários ainda existem no jogo
+            const temJoao = participantes.some(p => p.nome === "João");
+            const temArthur = participantes.some(p => p.nome === "Arthur");
+
+            if (!temJoao && !temArthur) {
+                resultadoEl.innerText = "";
+                girando = false;
+                return;
+            }
+
+            let alvo = "";
+            if (temJoao && temArthur) {
+                alvo = Math.random() < 0.5 ? "João" : "Arthur";
+            } else {
+                alvo = temJoao ? "João" : "Arthur";
+            }
+
+            // Encontra o índice e calcula a posição angular do alvo na roleta atual
+            const indiceAlvo = participantes.findIndex(p => p.nome === alvo);
+            const tamanhoFatia = 360 / participantes.length;
+            
+            // Centraliza o ponto de parada exatamente no meio da fatia do alvo selecionado
+            const meioFatiaAlvo = (indiceAlvo * tamanhoFatia) + (tamanhoFatia / 2);
+            let grausSorteados = 360 - meioFatiaAlvo;
+
+            // Pequena variação para não parar exatamente na mesma linha milimétrica
+            const variacao = Math.floor(Math.random() * (tamanhoFatia * 0.4)) - (tamanhoFatia * 0.2);
+            grausSorteados += variacao;
+
+            const voltas = (Math.floor(Math.random() * 3) + 5) * 360;
+            grausAtuais += voltas + grausSorteados;
+
+            roletaEl.style.transform = `rotate(${grausAtuais}deg)`;
+            ultimoVencedor = alvo;
+
+            setTimeout(() => {
+                resultadoEl.innerText = `Resultado: ${ultimoVencedor}!`;
+                btnExcluir.innerText = `Remover ${ultimoVencedor} da Roleta`;
+                btnExcluir.style.display = "block";
+                girando = false;
+            }, 4000);
+        }
+
+        function excluirUltimoVencedor() {
+            if (ultimoVencedor === "") return;
+            
+            // Remove o último elemento vencedor do array principal
+            participantes = participantes.filter(p => p.nome !== ultimoVencedor);
+            ultimoVencedor = "";
+            
+            // Reseta posições visuais, limpa os textos antigos e reconstrói a roleta
+            grausAtuais = 0;
+            roletaEl.style.transition = "none";
+            roletaEl.style.transform = `rotate(0deg)`;
+            
+            // Força o navegador a aplicar o reset imediatamente antes de remontar
+            setTimeout(() => {
+                roletaEl.style.transition = "transform 4s cubic-bezier(0.25, 0.1, 0.25, 1)";
+                montarRoleta();
+                resultadoEl.innerText = "Removido! Roleta reajustada.";
+                btnExcluir.style.display = "none";
+            }, 50);
+        }
+
+        // Inicializa a roleta na primeira execução
+        montarRoleta();
+    </script>
+
+</body>
+</html>
